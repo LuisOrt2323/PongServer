@@ -3,16 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Ping Pong</title>
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <title>Peony Duel (Multiplayer)</title>
+    <script src="/socket.io/socket.io.js"></script>
     <style>
         /* --- VISUAL STYLE --- */
         body {
             margin: 0;
-            /* Dark Blue to Black Gradient */
             background: radial-gradient(circle at center, #001f4d 0%, #000000 100%);
-            color: #F5F5DC; /* Beige Text */
+            color: #F5F5DC;
             font-family: 'Garamond', 'Times New Roman', serif;
             overflow: hidden;
             display: flex;
@@ -25,74 +23,58 @@
         /* Background Decorations (Abstract Peonies) */
         .deco-corner {
             position: absolute;
-            width: 200px;
-            height: 200px;
+            width: 250px;
+            height: 250px;
             border-radius: 50%;
-            filter: blur(40px);
-            opacity: 0.3;
+            filter: blur(50px);
+            opacity: 0.25;
             z-index: -1;
         }
-        .top-left { top: -50px; left: -50px; background: #D70000; } /* Red */
-        .bottom-right { bottom: -50px; right: -50px; background: #FFD700; } /* Gold */
+        .top-left { top: -60px; left: -60px; background: #D70000; } 
+        .bottom-right { bottom: -60px; right: -60px; background: #FFD700; } 
 
+        /* --- GAME CANVAS & MENU --- */
         #gameCanvas {
-            background-color: #00081A; /* Very Dark Blue */
-            border: 3px solid #FFD700; /* Gold Border */
-            box-shadow: 0 0 25px rgba(255, 215, 0, 0.3);
-            display: none;
-            touch-action: none;
-            border-radius: 4px;
+            background-color: #00081A; 
+            border: 4px solid #FFD700; 
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.15);
+            display: none; 
+            border-radius: 8px;
+            touch-action: none; /* Prevents scrolling while playing */
         }
-
-        /* --- CONNECTION MENU --- */
+        
         #menu {
             text-align: center;
-            padding: 30px;
+            padding: 40px;
             border: 2px solid #FFD700;
-            background: rgba(0, 31, 77, 0.8);
+            background: rgba(0, 31, 77, 0.95);
             border-radius: 15px;
-            max-width: 90%;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.2);
+            max-width: 90%; 
+            z-index: 10;
         }
 
-        h2 { margin-top: 0; color: #FFD700; letter-spacing: 2px;}
+        h2 { margin: 0 0 20px 0; color: #FFD700; letter-spacing: 3px; text-transform: uppercase;}
+        #playerIndicator { margin-bottom: 15px; }
+        #statusMsg { font-size: 1.2em; color: #FFD700; margin-top: 10px; }
 
-        input {
-            padding: 12px;
-            font-size: 16px;
-            background: #F5F5DC;
-            color: #000;
-            border: 2px solid #FFD700;
-            margin-top: 15px;
-            width: 220px;
-            text-align: center;
-            border-radius: 25px;
-            outline: none;
-        }
-
-        button {
-            padding: 12px 30px;
-            font-size: 18px;
-            background: linear-gradient(to bottom, #FFD700, #E6C200);
-            color: #000;
+        /* --- TRY AGAIN BUTTON STYLE --- */
+        #retryBtn {
+            position: absolute;
+            padding: 15px 40px;
+            font-size: 20px;
+            background: #D70000; /* Red */
+            color: #FFF;
             border: none;
             cursor: pointer;
-            margin-top: 20px;
-            font-weight: bold;
-            border-radius: 25px;
-            transition: transform 0.2s;
-            font-family: sans-serif;
+            border-radius: 50px;
+            box-shadow: 0 5px 15px rgba(215, 0, 0, 0.6);
+            z-index: 100; /* Ensures it's on top of the canvas */
+            /* Centering fix */
+            top: 70%;
+            left: 50%;
+            transform: translate(-50%, -50%);
         }
-
-        button:hover { transform: scale(1.05); background: #FFF; }
-
-        .status { margin-top: 20px; font-size: 14px; color: #FFD700; font-style: italic; }
-        #myIdDisplay { 
-            font-weight: bold; color: #FFD700; font-size: 1.4em; 
-            padding: 10px; background: rgba(0,0,0,0.3); border-radius: 8px;
-            user-select: all; font-family: monospace;
-        }
-        hr { border-color: #FFD700; opacity: 0.3; margin: 25px 0;}
     </style>
 </head>
 <body>
@@ -101,43 +83,38 @@
     <div class="deco-corner bottom-right"></div>
 
     <div id="menu">
-        <h2>✨ Duel ✨</h2>
-        <p>To play together:</p>
-        
-        <div style="margin-bottom: 20px;">
-            <p>If you are the Host, copy this code:</p>
-            <div id="myIdDisplay">Loading code...</div>
-        </div>
-        
-        <hr>
-        
-        <div>
-            <p>If you join, paste the Code here:</p>
-            <input type="text" id="friendIdInput" placeholder="Paste code here">
-            <br>
-            <button onclick="joinGame()">❤️ CONNECT ❤️</button>
-        </div>
-        <p id="statusMsg" class="status">Waiting...</p>
+        <h2>✨ Socket Duel ✨</h2>
+        <p>This version uses a reliable central server.</p>
+        <p id="playerIndicator">Connecting...</p>
+        <p id="statusMsg">Trying to reach server...</p>
+        <p style="font-size: 12px; opacity: 0.7; margin-top: 20px;">Share the Render link with your partner.</p>
     </div>
 
     <canvas id="gameCanvas" width="800" height="500"></canvas>
 
     <script>
-        // --- CONFIG ---
+        // --- SETUP ---
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const menu = document.getElementById('menu');
         const statusMsg = document.getElementById('statusMsg');
+        const playerIndicator = document.getElementById('playerIndicator');
+        const socket = io();
+
+        // 🟢 FIX FOR IPHONE/MOBILE VIEWPORT
+        // We ensure the canvas scales correctly for small screens.
+        const PADDING = 20; // Margin
+        const HEADER_SPACE = 120; // Space for menus/status bar
         
-        if(window.innerWidth < 800) {
-            canvas.width = window.innerWidth - 20;
-            canvas.height = window.innerHeight - 120;
+        if (window.innerWidth < 850) {
+            canvas.width = window.innerWidth - PADDING;
+            canvas.height = window.innerHeight - HEADER_SPACE;
         }
-// Adjust size if necessary
-if(window.innerWidth < 850) {
-    canvas.width = window.innerWidth - 20; // 20px de margen
-    canvas.height = window.innerHeight - 150; // Deja espacio para el menú/instrucciones
-}
+        // ----------------------------------------------------
+
+        // --- GAME VARIABLES ---
+        const MAX_SCORE = 10; // 🎯 NEW: Game ends at 10 points
+        let playerId = 0; // 1 (Host/Red) or 2 (Guest/Gold)
         let isHost = false;
         let isGameRunning = false;
         const paddleHeight = 80;
@@ -146,107 +123,187 @@ if(window.innerWidth < 850) {
         let otherY = (canvas.height - paddleHeight) / 2;
         
         let ball = { x: canvas.width/2, y: canvas.height/2, speedX: 5, speedY: 5, size: 12 };
-        let score = { me: 0, other: 0 };
+        let score = { host: 0, guest: 0 };
 
-        // --- NETWORK (PEERJS) ---
-        const peer = new Peer();
-        let conn = null;
-
-        peer.on('open', (id) => {
-            document.getElementById('myIdDisplay').innerText = id;
-            statusMsg.innerText = "Your room is ready.";
+        // --- SOCKET.IO LISTENERS ---
+        socket.on('connect', () => {
+            statusMsg.innerText = 'Connected to server. Waiting for assignment...';
         });
 
-        peer.on('connection', (connection) => {
-            conn = connection;
-            isHost = true;
-            setupConnection();
-            statusMsg.innerText = "Connected! Starting duel...";
+        socket.on('player_id', (id) => {
+            playerId = id;
+            isHost = (id === 1);
+            playerIndicator.innerText = isHost ? 'You are Player 1 (RED / Host)' : 'You are Player 2 (GOLD / Guest)';
+            statusMsg.innerText = isHost ? 'Waiting for Player 2 to join...' : 'Waiting for Player 1 to start...';
         });
 
-        function joinGame() {
-            const friendId = document.getElementById('friendIdInput').value.trim();
-            if (!friendId) return alert("Please enter the code to join.");
-            conn = peer.connect(friendId);
-            isHost = false;
-            setupConnection();
-            statusMsg.innerText = "Connecting to host...";
-        }
+        socket.on('status', (msg) => {
+            statusMsg.innerText = msg;
+        });
 
-        function setupConnection() {
-            conn.on('open', () => {
-                menu.style.display = 'none';
-                canvas.style.display = 'block';
-                isGameRunning = true;
-                gameLoop();
-            });
-            conn.on('data', (data) => handleData(data));
-            conn.on('close', () => { alert("Connection lost."); location.reload(); });
-        }
+        socket.on('start_game', (msg) => {
+            // Remove retry button if it exists
+            const btn = document.getElementById('retryBtn');
+            if(btn) btn.remove();
+            
+            statusMsg.innerText = msg;
+            menu.style.display = 'none';
+            canvas.style.display = 'block';
+            isGameRunning = true;
+            requestAnimationFrame(gameLoop);
+        });
+        
+        // 🟢 NEW: Listener for Game Over event
+        socket.on('game_over', (message) => {
+            isGameRunning = false;
+            showGameOver(message);
+        });
 
-        // --- LOGIC ---
-        function sendData() {
-            if (!conn) return;
-            if (isHost) {
-                conn.send({ type: 'update', ball: ball, pHost: playerY, score: score });
-            } else {
-                conn.send({ type: 'move', y: playerY });
+        // Receive partner's paddle movement
+        socket.on('other_move', (y) => {
+            otherY = y;
+        });
+
+        // Receive ball/score updates (Guest only)
+        socket.on('receive_ball_update', (data) => {
+            if (!isHost) {
+                ball = data.ball;
+                otherY = data.otherPaddleY;
+                score = data.score;
             }
-        }
+        });
 
-        function handleData(data) {
-            if (isHost) {
-                if (data.type === 'move') otherY = data.y;
-            } else {
-                if (data.type === 'update') { ball = data.ball; otherY = data.pHost; score = data.score; }
-            }
-        }
+        socket.on('disconnect', () => {
+            alert("Connection lost. Server closed.");
+            location.reload();
+        });
 
+        // --- INPUTS (Touch and Mouse) ---
         function movePaddle(e) {
+            if(!isGameRunning) return;
             const rect = canvas.getBoundingClientRect();
             const root = document.documentElement;
-            let mouseY = (e.clientY || e.touches[0].clientY) - rect.top - root.scrollTop;
+            let clientY = e.clientY;
+            if(e.touches && e.touches.length > 0) clientY = e.touches[0].clientY;
+            
+            let mouseY = clientY - rect.top - root.scrollTop;
             if(mouseY < paddleHeight/2) mouseY = paddleHeight/2;
             if(mouseY > canvas.height - paddleHeight/2) mouseY = canvas.height - paddleHeight/2;
             playerY = mouseY - paddleHeight/2;
         }
-
+        
         canvas.addEventListener('mousemove', movePaddle);
         canvas.addEventListener('touchmove', (e) => { e.preventDefault(); movePaddle(e); }, {passive: false});
 
+        // --- GAME LOOP ---
         function gameLoop() {
-            if (!isGameRunning) return;
-            if (isHost) updatePhysics();
-            drawEverything();
-            sendData();
+            if(!isGameRunning) return;
+
+            // 1. Send my paddle movement to server (all the time)
+            socket.emit('move', playerY);
+
+            // 2. Host handles physics and broadcasts the true state
+            if(isHost) {
+                updatePhysics();
+                // Send true state to Guest
+                socket.emit('ball_update', { ball: ball, otherPaddleY: otherY, score: score });
+            }
+
+            // 3. Draw the current state
+            draw();
             requestAnimationFrame(gameLoop);
         }
 
+        // --- PHYSICS (Host Only) ---
         function updatePhysics() {
             ball.x += ball.speedX;
             ball.y += ball.speedY;
+
             if (ball.y < 0 || ball.y > canvas.height) ball.speedY = -ball.speedY;
 
+            // My Paddle (Left)
             if (ball.x < paddleWidth + ball.size) {
                 if (ball.y > playerY && ball.y < playerY + paddleHeight) {
-                    ball.speedX = -ball.speedX * 1.05; ball.speedY *= 1.05;
-                } else if (ball.x < 0) { score.other++; resetBall(); }
+                    ball.speedX = Math.abs(ball.speedX) * 1.05;
+                    ball.speedY *= 1.05;
+                } else if (ball.x < 0) {
+                    score.guest++; // Score for the Guest
+                    checkWin(); // Check for victory before reset
+                    resetBall();
+                }
             }
+
+            // Other Paddle (Right)
             if (ball.x > canvas.width - paddleWidth - ball.size) {
                 if (ball.y > otherY && ball.y < otherY + paddleHeight) {
-                    ball.speedX = -ball.speedX * 1.05; ball.speedY *= 1.05;
-                } else if (ball.x > canvas.width) { score.me++; resetBall(); }
+                    ball.speedX = -Math.abs(ball.speedX) * 1.05;
+                    ball.speedY *= 1.05;
+                } else if (ball.x > canvas.width) {
+                    score.host++; // Score for the Host
+                    checkWin(); // Check for victory before reset
+                    resetBall();
+                }
             }
         }
 
         function resetBall() {
-            ball.x = canvas.width / 2; ball.y = canvas.height / 2;
+            ball.x = canvas.width / 2; 
+            ball.y = canvas.height / 2;
             ball.speedX = 5 * (Math.random() > 0.5 ? 1 : -1);
             ball.speedY = 5 * (Math.random() > 0.5 ? 1 : -1);
         }
+        
+        // 🟢 NEW FUNCTION: Check for victory (Host only)
+        function checkWin() {
+            if (score.host >= MAX_SCORE || score.guest >= MAX_SCORE) {
+                isGameRunning = false;
+                
+                let winnerText = score.host >= MAX_SCORE ? "PLAYER 1 (RED) WINS!" : "PLAYER 2 (GOLD) WINS!";
+                
+                // Host notifies the server (and thus the Guest)
+                socket.emit('game_over', winnerText); 
+                
+                // Show final screen to Host
+                showGameOver(winnerText); 
+            }
+        }
+
+        // 🟢 NEW FUNCTION: Show the end game screen
+        function showGameOver(message) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height); 
+            ctx.fillStyle = 'rgba(0, 8, 26, 0.8)'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Title
+            ctx.fillStyle = '#FFD700';
+            ctx.font = "bold 40px Garamond, serif";
+            ctx.textAlign = "center";
+            ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 3);
+            
+            // Winner Message
+            ctx.fillStyle = '#F5F5DC';
+            ctx.font = "bold 50px Garamond, serif";
+            ctx.fillText(message, canvas.width / 2, canvas.height / 2);
+            
+            // Create "PLAY AGAIN" Button in the HTML DOM
+            if (!document.getElementById('retryBtn')) {
+                const retryBtn = document.createElement('button');
+                retryBtn.id = 'retryBtn';
+                retryBtn.innerText = 'PLAY AGAIN';
+                
+                // Apply the CSS style defined in <style>
+                document.body.appendChild(retryBtn);
+
+                // Add the click handler
+                retryBtn.onclick = function() {
+                    location.reload(); // Reloads to establish new connection
+                };
+            }
+        }
 
         // --- DRAWING ---
-        function drawEverything() {
+        function draw() {
+            if (!isGameRunning) return; // Stop drawing if game is over
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             // Net
@@ -258,26 +315,35 @@ if(window.innerWidth < 850) {
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // LEFT Paddle (HOST = YOU = RED)
-            ctx.fillStyle = '#D70000'; 
-            ctx.shadowColor = '#D70000'; ctx.shadowBlur = 15; 
-            ctx.fillRect(0, isHost ? playerY : otherY, paddleWidth, paddleHeight);
-            ctx.shadowBlur = 0; 
+            // Paddle positions depend on my role
+            let leftY, rightY;
+            
+            if (playerId === 1) { // P1 is Host (Left/Red)
+                leftY = playerY;
+                rightY = otherY;
+            } else { // P2 is Guest (Right/Gold)
+                leftY = otherY;
+                rightY = playerY;
+            }
 
-            // RIGHT Paddle (GUEST = HER = BLACK/GOLD)
-            let guestY = isHost ? otherY : playerY;
-            ctx.fillStyle = '#111111'; 
+            // Left Paddle (RED)
+            ctx.fillStyle = '#D70000'; 
+            ctx.shadowColor = '#D70000'; ctx.shadowBlur = 20;
+            ctx.fillRect(0, leftY, paddleWidth, paddleHeight);
+            ctx.shadowBlur = 0;
+
+            // Right Paddle (GOLD)
+            ctx.fillStyle = '#111'; 
             ctx.strokeStyle = '#FFD700'; 
             ctx.lineWidth = 2;
-            ctx.shadowColor = '#FFD700'; ctx.shadowBlur = 15;
-            ctx.fillRect(canvas.width - paddleWidth, guestY, paddleWidth, paddleHeight);
-            ctx.strokeRect(canvas.width - paddleWidth, guestY, paddleWidth, paddleHeight);
-            ctx.shadowBlur = 0; 
+            ctx.shadowColor = '#FFD700'; ctx.shadowBlur = 20;
+            ctx.fillRect(canvas.width - paddleWidth, rightY, paddleWidth, paddleHeight);
+            ctx.strokeRect(canvas.width - paddleWidth, rightY, paddleWidth, paddleHeight);
+            ctx.shadowBlur = 0;
 
             // Ball
             ctx.fillStyle = '#F5F5DC'; 
-            ctx.shadowColor = '#FFD700'; 
-            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#FFD700'; ctx.shadowBlur = 10;
             ctx.beginPath();
             ctx.arc(ball.x, ball.y, ball.size, 0, Math.PI*2, true);
             ctx.fill();
@@ -287,8 +353,8 @@ if(window.innerWidth < 850) {
             ctx.fillStyle = '#F5F5DC';
             ctx.font = "bold 60px Garamond, serif";
             ctx.textAlign = "center";
-            ctx.fillText(isHost ? score.me : score.other, canvas.width/4, 100);
-            ctx.fillText(isHost ? score.other : score.me, canvas.width*3/4, 100);
+            ctx.fillText(score.host, canvas.width/4, 80);
+            ctx.fillText(score.guest, canvas.width*3/4, 80);
         }
 
     </script>
